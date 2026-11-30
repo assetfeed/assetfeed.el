@@ -72,5 +72,70 @@
   (let ((assetfeed-api-key "a\nb"))
     (should-not (assetfeed--api-key))))
 
+(ert-deftest assetfeed-test-paragraphs-server-whitespace ()
+  ;; The detector splits at \r, \f, NEL, LS, PS and collapses NBSP; none may survive in a paragraph.
+  (with-temp-buffer
+    (insert "One\fstill one and one.\n\n \n\nTwo\rtwo.\n")
+    (let ((ps (assetfeed--paragraphs (point-min) (point-max))))
+      (should (equal (mapcar (lambda (p) (plist-get p :text)) ps)
+                     '("One still one and one." "Two two."))))))
+
+(ert-deftest assetfeed-test-parse-error-body ()
+  (should (equal (plist-get (assetfeed--parse 422 "{\"error\":{\"message\":\"The text is too long.\"}}") :error)
+                 "The text is too long."))
+  (should (string-match-p "valid AssetFeed API key"
+                          (plist-get (assetfeed--parse 401 "{\"error\":{\"message\":\"x\"}}") :error)))
+  (should (equal (plist-get (assetfeed--parse 403 "{\"error\":{\"message\":5}}") :error)
+                 "The AI check failed.")))
+
+(ert-deftest assetfeed-test-flagged-tie-and-negative ()
+  (let ((f (assetfeed--flagged (list (list :verdict "AI" :score 0.7 :paragraphs '(0))
+                                     (list :verdict "AI" :score 0.9 :paragraphs '(0))))))
+    (should (= (plist-get (cdr (assq 0 f)) :score) 0.9)))
+  (let ((r (assetfeed--parse 200 "{\"data\":{\"status\":\"ok\",\"windows\":[{\"paragraphs\":[-1,0],\"verdict\":\"AI\"}]}}")))
+    (should (equal (plist-get (car (plist-get r :segments)) :paragraphs) '(0)))
+    (should-not (string-match-p "Verdict" (assetfeed--summary r (list (list :first-line 1 :last-line 1)))))))
+
+(ert-deftest assetfeed-test-check-edit-and-supersede ()
+  (with-temp-buffer
+    (insert "Para one.\n\nPara two.\n\nPara three.\n")
+    (let ((assetfeed-api-key "k") (cbs nil))
+      (cl-letf (((symbol-function 'assetfeed--request)
+                 (lambda (_key _text cb) (push cb cbs) nil))
+                ((symbol-function 'display-buffer) #'ignore))
+        (assetfeed-check (point-min) (point-max))
+        ;; Text inserted before the paragraphs while the first check waits.
+        (goto-char (point-min))
+        (insert "New.\n\n")
+        (funcall (car cbs) 200 assetfeed-test--ok)
+        (let ((ov (car (seq-filter (lambda (o) (overlay-get o 'assetfeed))
+                                   (overlays-in (point-min) (point-max))))))
+          (should ov))
+        (should (equal (buffer-substring (point-min) (point-max))
+                       "New.\n\nPara one.\n\nPara two.\n\nPara three.\n"))
+        (let ((ai (seq-find (lambda (o) (eq (overlay-get o 'face) 'assetfeed-ai))
+                            (overlays-in (point-min) (point-max)))))
+          (should (equal (buffer-substring (overlay-start ai) (overlay-end ai)) "Para three.")))
+        ;; Two checks: the late answer of the first one is ignored.
+        (assetfeed-clear)
+        (setq cbs nil)
+        (assetfeed-check (point-min) (point-max))
+        (assetfeed-check (point-min) (point-max))
+        (funcall (cadr cbs) 200 assetfeed-test--ok)
+        (should-not (seq-filter (lambda (o) (overlay-get o 'assetfeed))
+                                (overlays-in (point-min) (point-max))))
+        (funcall (car cbs) 200 assetfeed-test--ok)
+        (should (seq-filter (lambda (o) (overlay-get o 'assetfeed))
+                            (overlays-in (point-min) (point-max))))))))
+
+(ert-deftest assetfeed-test-request-signals ()
+  (with-temp-buffer
+    (insert "Para one.\n")
+    (let ((assetfeed-api-key "k") (msg nil))
+      (cl-letf (((symbol-function 'assetfeed--request) (lambda (&rest _) (error "Boom")))
+                ((symbol-function 'message) (lambda (fmt &rest args) (setq msg (apply #'format fmt args)))))
+        (assetfeed-check (point-min) (point-max)))
+      (should (equal msg "AssetFeed: Could not reach the AI detector.")))))
+
 (provide 'assetfeed-test)
 ;;; assetfeed-test.el ends here
