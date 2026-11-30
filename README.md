@@ -18,7 +18,7 @@ On older versions, download `assetfeed.el` into a directory on your `load-path` 
 
 1. Create an API key at [assetfeed.com/api-keys](https://assetfeed.com/api-keys). Set `ASSETFEED_API_KEY`, or customize `assetfeed-api-key`.
 2. Run `M-x assetfeed-check` to check the whole buffer. With an active region, it checks only the region.
-3. The `*AssetFeed*` buffer shows the AI-written share, the verdict and the flagged paragraphs. The same paragraphs are underlined in your buffer; hover over one to see its AI score. Run `M-x assetfeed-clear` to remove the highlights.
+3. The `*AssetFeed*` buffer shows the AI-written share, the verdict and the flagged paragraphs. The same paragraphs are highlighted in your buffer; hover over one to see its AI score. Run `M-x assetfeed-clear` to remove the highlights.
 
 The detector reads English text only and needs at least 50 words. The result is a probabilistic estimate, not proof. Paragraphs are the blocks of text separated by blank lines.
 
