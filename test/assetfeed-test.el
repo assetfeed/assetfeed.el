@@ -137,5 +137,36 @@
         (assetfeed-check (point-min) (point-max)))
       (should (equal msg "AssetFeed: Could not reach the AI detector.")))))
 
+(ert-deftest assetfeed-test-mode-change-and-nul ()
+  ;; A major-mode change while waiting must not drop the result.
+  (with-temp-buffer
+    (insert "Para one.\n\nPara two.\n\nPara three.\n")
+    (let ((assetfeed-api-key "k") (cbs nil))
+      (cl-letf (((symbol-function 'assetfeed--request) (lambda (_k _t cb) (push cb cbs) nil))
+                ((symbol-function 'display-buffer) #'ignore))
+        (assetfeed-check (point-min) (point-max))
+        (text-mode)
+        (funcall (car cbs) 200 assetfeed-test--ok)
+        (should (seq-filter (lambda (o) (overlay-get o 'assetfeed))
+                            (overlays-in (point-min) (point-max)))))))
+  ;; The detector drops a line of only NUL; so must the paragraph list.
+  (with-temp-buffer
+    (insert "A.\n\n\0\0\n\nB.")
+    (should (equal (mapcar (lambda (p) (plist-get p :text))
+                           (assetfeed--paragraphs (point-min) (point-max)))
+                   '("A." "B.")))))
+
+(ert-deftest assetfeed-test-superseded-after-kill ()
+  (let ((assetfeed-api-key "k") (cbs nil) (shown nil))
+    (cl-letf (((symbol-function 'assetfeed--request) (lambda (_k _t cb) (push cb cbs) nil))
+              ((symbol-function 'assetfeed--show) (lambda (&rest _) (setq shown (1+ (or shown 0))))))
+      (with-temp-buffer
+        (insert "Para one.\n")
+        (assetfeed-check (point-min) (point-max))
+        (assetfeed-check (point-min) (point-max)))
+      (funcall (car cbs) 200 assetfeed-test--ok)
+      (funcall (cadr cbs) 200 assetfeed-test--ok)
+      (should (= shown 1)))))
+
 (provide 'assetfeed-test)
 ;;; assetfeed-test.el ends here

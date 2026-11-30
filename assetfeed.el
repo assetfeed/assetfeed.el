@@ -80,8 +80,9 @@ When nil, the ASSETFEED_API_KEY environment variable is used."
 The detector splits its input into paragraphs at line breaks, so each
 paragraph sent must be a single line without any of these.")
 
-(defvar-local assetfeed--pending nil
-  "Token of the latest check started in this buffer.")
+(defvar assetfeed--latest (make-hash-table :test #'eq :weakness 'key)
+  "Map from a buffer to the token of the latest check started in it.
+Kept outside the buffer so a mode change or a killed buffer does not lose it.")
 
 ;;;; Pure helpers
 
@@ -101,10 +102,12 @@ text left are skipped, so indexes match the detector's paragraph numbers."
                 (goto-char (match-beginning 0))
               (goto-char end))
             (skip-chars-backward " \t\n" pstart)
+            ;; The detector's trim also strips NUL at both ends.
             (let ((text (string-trim
                          (replace-regexp-in-string
                           assetfeed--space " "
-                          (buffer-substring-no-properties pstart (point))))))
+                          (buffer-substring-no-properties pstart (point)))
+                         "[ \0]+" "[ \0]+")))
               (unless (string-empty-p text)
                 (push (list :start pstart :end (point) :text text) out)))))))
     (nreverse out)))
@@ -292,14 +295,11 @@ Without an active region, check the whole buffer."
                   (plist-put state :done t)
                   (when (plist-get state :timer) (cancel-timer (plist-get state :timer)))
                   ;; A newer check in the same buffer supersedes this one.
-                  (if (and (buffer-live-p buffer)
-                           (not (eq (buffer-local-value 'assetfeed--pending buffer) token)))
-                      (assetfeed--release paragraphs)
-                    (when (buffer-live-p buffer)
-                      (with-current-buffer buffer (setq assetfeed--pending nil)))
-                    (assetfeed--show buffer paragraphs result)
-                    (assetfeed--release paragraphs))))))
-        (setq assetfeed--pending token)
+                  (when (eq (gethash buffer assetfeed--latest) token)
+                    (remhash buffer assetfeed--latest)
+                    (assetfeed--show buffer paragraphs result))
+                  (assetfeed--release paragraphs)))))
+        (puthash buffer token assetfeed--latest)
         (plist-put state :timer
                    (run-at-time assetfeed-timeout nil
                                 (lambda ()
@@ -308,7 +308,10 @@ Without an active region, check the whole buffer."
                                   (let ((req (plist-get state :request)))
                                     (when (buffer-live-p req)
                                       (let ((proc (get-buffer-process req)))
-                                        (when proc (delete-process proc)))
+                                        (when proc
+                                          ;; Without its sentinel url-http cannot resend the request.
+                                          (set-process-sentinel proc #'ignore)
+                                          (delete-process proc)))
                                       (kill-buffer req))))))
         (condition-case nil
             (plist-put state :request
