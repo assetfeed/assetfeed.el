@@ -49,11 +49,11 @@ When nil, the ASSETFEED_API_KEY environment variable is used."
   :type 'integer)
 
 (defface assetfeed-ai
-  '((t :inherit warning :underline t))
+  '((t :inherit warning))
   "Face for paragraphs the detector marked as likely AI-written.")
 
 (defface assetfeed-unsure
-  '((t :inherit shadow :underline t))
+  '((t :inherit shadow))
   "Face for paragraphs the detector was unsure about.")
 
 (defconst assetfeed--endpoint "https://api.assetfeed.com/api/v1/ai-detector/checks"
@@ -114,8 +114,10 @@ Return (:error MESSAGE) when the check failed."
       (list :error (or (alist-get status assetfeed--http-messages)
                        "The AI check failed."))
     (let* ((json (ignore-errors
-                   (json-parse-string body :object-type 'alist :array-type 'list
-                                      :null-object nil :false-object nil)))
+                   ;; json.el works in every Emacs build; json-parse-string needs libjansson before Emacs 30.
+                   (let ((json-object-type 'alist) (json-array-type 'list)
+                         (json-key-type 'symbol) (json-null nil) (json-false nil))
+                     (json-read-from-string body))))
            (data (and (listp json) (alist-get 'data json)))
            (state (and (listp data) (alist-get 'status data))))
       (cond
