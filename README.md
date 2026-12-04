@@ -16,7 +16,7 @@ On older versions, download `assetfeed.el` into a directory on your `load-path` 
 
 ## Use
 
-1. Create an API key at [assetfeed.com/api-keys](https://assetfeed.com/api-keys). Set `ASSETFEED_API_KEY`, or customize `assetfeed-api-key`.
+1. Create an API key at [assetfeed.com/api-keys](https://assetfeed.com/api-keys?utm_source=assetfeed.el&utm_medium=readme). Set `ASSETFEED_API_KEY`, or customize `assetfeed-api-key`.
 2. Run `M-x assetfeed-check` to check the whole buffer. With an active region, it checks only the region.
 3. The `*AssetFeed*` buffer shows the AI-written share, the verdict and the flagged paragraphs. The same paragraphs are highlighted in your buffer; hover over one to see its AI score. Run `M-x assetfeed-clear` to remove the highlights.
 
@@ -32,10 +32,10 @@ The detector reads English text only and needs at least 50 words. The result is 
 
 - The text you check is sent to `https://api.assetfeed.com/api/v1/ai-detector/checks`. Nothing is sent until you run `assetfeed-check`.
 - An AssetFeed API key is required. It is sent as a bearer token and is not written to disk by this package.
-- Checks made with an API key are not stored and are not used for training, see the [inference data policy](https://assetfeed.com/inference-data-policy).
-- Each check uses AssetFeed credits. A text that can't be scored, such as one that is too short or not in English, is not charged. Free accounts get 100 credits a month. Pricing: [assetfeed.com/pricing](https://assetfeed.com/pricing).
-- To try the detector without a key, use the free check in the browser: [assetfeed.com/ai-content-detector](https://assetfeed.com/ai-content-detector).
-- API details: [assetfeed.com/ai-content-detector/api](https://assetfeed.com/ai-content-detector/api). Privacy policy: [assetfeed.com/privacy-policy](https://assetfeed.com/privacy-policy).
+- Checks made with an API key are not stored and are not used for training, see the [inference data policy](https://assetfeed.com/inference-data-policy?utm_source=assetfeed.el&utm_medium=readme).
+- Each check uses AssetFeed credits. A text that can't be scored, such as one that is too short or not in English, is not charged. Free accounts get 100 credits a month. Pricing: [assetfeed.com/pricing](https://assetfeed.com/pricing?utm_source=assetfeed.el&utm_medium=readme).
+- To try the detector without a key, use the free check in the browser: [assetfeed.com/ai-content-detector](https://assetfeed.com/ai-content-detector?utm_source=assetfeed.el&utm_medium=readme).
+- API details: [assetfeed.com/ai-content-detector/api](https://assetfeed.com/ai-content-detector/api?utm_source=assetfeed.el&utm_medium=readme). Privacy policy: [assetfeed.com/privacy-policy](https://assetfeed.com/privacy-policy?utm_source=assetfeed.el&utm_medium=readme).
 
 ## Develop
 
@@ -43,4 +43,4 @@ The detector reads English text only and needs at least 50 words. The result is 
 
 ## License
 
-MIT. Made by [AssetFeed](https://assetfeed.com).
+MIT. Made by [AssetFeed](https://assetfeed.com?utm_source=assetfeed.el&utm_medium=readme).
